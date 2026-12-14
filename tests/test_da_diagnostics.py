@@ -94,3 +94,13 @@ def test_identifiability_log_prefixes_reach_null_runs():
     G = rng.normal(size=(60, 2))
     out = analyse(prior, G @ prior.T, 0.05, names=['Ks0', 'Ks1'], log_prefixes=(), verbose=False)
     assert np.all(np.isfinite(out['noise only']['null_ratio']))
+
+
+def test_holdout_check_levels():
+    import xarray as xr
+    ds, _ = run_esmda(seed=3)
+    train = float(ds['misfit'].values[-1])
+    for factor, expect in ((1.0, 'PASS'), (2.0, 'WARN'), (5.0, 'FAIL')):
+        d = ds.assign(holdout_misfit=(('heldout',), np.full(3, train * factor)), holdout_time=(('heldout',), np.arange(3.0)))
+        assert status(check_dataset(d))['holdout_misfit'] == expect
+    assert 'holdout_misfit' not in status(check_dataset(ds))              # no validation period -> no check

@@ -11,6 +11,8 @@ Each check exists because of a real problem of the pyCATHY twin study:
   collapse           posterior sd / prior sd << 1                 (the sd is then NOT an uncertainty)
   members_vs_params  members < 3 x parameters                     (regressions / identifiability saturated)
   truth_distance     truth (if given) many posterior sd away      (overconfident posterior)
+  holdout_misfit     (validation period) chi-square on HELD-OUT data vs the final training chi-square: the fit does not
+                     generalise when the ratio is large (overfitting parameters / structural error outside the training window)
 Thresholds are the `THRESH` constants: set them from your own runs (they are not a standard).
 """
 import glob
@@ -19,8 +21,8 @@ import hashlib
 import numpy as np
 THRESH = dict(valid_warn=0.9, valid_fail=0.5,
               misfit_warn=1.5, misfit_fail=3.0, misfit_rise=1.10,
-              collapse_warn=0.05, members_per_param=3.0, truth_sd_warn=3.0, truth_sd_fail=6.0)
-SKIP_VARS = ('prediction', 'misfit', 'alpha', 'valid')
+              holdout_ratio_warn=1.5, holdout_ratio_fail=3.0, collapse_warn=0.05, members_per_param=3.0, truth_sd_warn=3.0, truth_sd_fail=6.0)
+SKIP_VARS = ('prediction', 'misfit', 'alpha', 'valid', 'holdout_misfit', 'holdout_time')
 
 
 def _row(name, status, detail):
@@ -105,6 +107,13 @@ def check_dataset(ds, truth=None, soil_hashes=None, th=THRESH, hashes=None, hash
             out.append(_row(hashes_label, 'FAIL' if same else 'PASS',
                             'all member files are byte-identical: the perturbation / updates never reached them' if same
                             else f'{len(set(soil_hashes))} different files among {len(soil_hashes)} members'))
+    if 'holdout_misfit' in ds:                           # validation period: data the update never saw
+        h = np.asarray(ds['holdout_misfit'].values, float)
+        train = float(np.asarray(ds['misfit'].values, float)[-1]) if 'misfit' in ds else np.nan
+        ratio = float(np.nanmean(h) / train) if np.isfinite(train) and train > 0 else np.nan
+        st = 'PASS' if not np.isfinite(ratio) or ratio < th['holdout_ratio_warn'] else 'WARN' if ratio < th['holdout_ratio_fail'] else 'FAIL'
+        out.append(_row('holdout_misfit', st, f'held-out chi2 {np.round(h, 2).tolist()} (mean {np.nanmean(h):.3g}) vs final training {train:.3g}: '
+                                              f'ratio {ratio:.2f} (warn >= {th["holdout_ratio_warn"]}, fail >= {th["holdout_ratio_fail"]})'))
     return out
 
 
