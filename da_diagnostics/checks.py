@@ -126,3 +126,32 @@ def file_hashes(pattern, max_members=8):
 def summarise(rows):
     """'FAIL' if any check failed, else 'WARN' if any warned, else 'PASS'."""
     return 'FAIL' if any(r['status'] == 'FAIL' for r in rows) else 'WARN' if any(r['status'] == 'WARN' for r in rows) else 'PASS'
+
+
+def check_cycles(ds, th=None, frac=0.25):
+    """Health check of ONE sequential-filter run (layout 2 of contract.py): PASS / WARN / FAIL rows.
+      valid_members   members alive at the last cycle
+      members_differ  forecast spread of the first cycle > 0
+      spread_kept     analysis spread of the last cycle / forecast spread of the first (collapse when << 1)
+      inbreeding      (resampling filters) founders left at the end <= frac x N  (pf.genealogy_ds)"""
+    from .pf import genealogy_ds
+    th = dict(THRESH, **(th or {}))
+    out = []
+    valid = np.asarray(ds['valid'].values, bool)
+    frac_v = valid[-1].mean()
+    out.append(_row('valid_members', 'FAIL' if frac_v < th['valid_fail'] else 'WARN' if frac_v < th['valid_warn'] else 'PASS',
+                    f'{int(valid[-1].sum())}/{valid.shape[1]} members alive at the last cycle'))
+    f, a = np.asarray(ds['forecast'].values, float), np.asarray(ds['analysis'].values, float)
+    s0 = float(np.nanmean(np.nanstd(f[0], axis=1)))
+    out.append(_row('members_differ', 'FAIL' if s0 == 0 else 'PASS', f'first forecast spread {s0:.3g}'))
+    if s0 > 0:
+        r = float(np.nanmean(np.nanstd(a[-1], axis=1))) / s0
+        out.append(_row('spread_kept', 'WARN' if r < th['collapse_warn'] else 'PASS',
+                        f'last analysis spread / first forecast spread {r:.3f}' + (' -> collapsed' if r < th['collapse_warn'] else '')))
+    if bool(np.asarray(ds['is_analysis'].values).any()) and ('parent' in ds or 'weights' in ds):
+        df, v = genealogy_ds(ds, frac)
+        if v['resampled_cycles']:
+            out.append(_row('inbreeding', 'WARN' if v['inbreeding'] else 'PASS',
+                            f"{v['final_founders']} founder(s) of {v['nens']} left after {v['resampled_cycles']} resampling(s)"
+                            + (' -> the ensemble descends from very few prior draws' if v['inbreeding'] else '')))
+    return out
