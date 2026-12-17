@@ -75,8 +75,9 @@ def agg_table(df, by, cols):
     return out.reset_index()
 
 
-def compact(tab, digits=3):
-    """agg_table output -> one 'mean +- std' cell per metric (readable in a terminal); keys and n_seeds stay as they are."""
+def compact(tab, digits=3, strip_prefix=''):
+    """agg_table output -> one 'mean +- std' cell per metric (readable in a terminal); keys and n_seeds stay as they are.
+    strip_prefix: removed from the column names (e.g. a common 'sw_all_')."""
     if tab is None or tab.empty:
         return tab
     keys = [c for c in tab.columns if not c.endswith(('_mean', '_std'))]
@@ -84,7 +85,7 @@ def compact(tab, digits=3):
     for c in [c for c in tab.columns if c.endswith('_mean')]:
         b = c[:-5]
         sd = tab.get(b + '_std')
-        short = b[len('sw_all_'):] if b.startswith('sw_all_') else b
+        short = b[len(strip_prefix):] if strip_prefix and b.startswith(strip_prefix) else b
         out[short] = [f'{m:.{digits}f}' + ('' if pd.isna(e) else f' +- {e:.{digits}f}') for m, e in zip(tab[c], sd if sd is not None else [np.nan] * len(tab))]
     cols = [c for c in out.columns if c != 'n_seeds'] + (['n_seeds'] if 'n_seeds' in out.columns else [])
     return out[cols]

@@ -182,7 +182,7 @@ def do_summarise(study, h, o):
     lines = [f"# H{h.id}: {h.title}", f"_{h.question}_", f"study `{tag}`, {len(df)} scored run(s)", '',
              f"**Verdict: {v['overall']}**", '']
     lines += [f"- {i['item']}: **{i['verdict']}** {i['detail']}" for i in v['items']]
-    lines += ['', '## Mean +- std over seeds (full table: summary_table.csv)', md_table(compact(tab))]
+    lines += ['', '## Mean +- std over seeds (full table: summary_table.csv)', md_table(compact(tab, strip_prefix=getattr(study, 'strip_prefix', '')))]
     if fails:
         lines += ['', '## Failures'] + [f"- {f['variant']} / {f['run']}: {f['reason']}" for f in fails]
     text = '\n'.join(lines)

@@ -4,6 +4,7 @@ Subclass `Study` and override what your study needs. The defaults describe a stu
 exist) and keeps its results in `--out-root`.
 
     presets                {name: dict(nens=, seeds=, ...)}: extra keys are passed to extra_opts
+    strip_prefix           common prefix of the score columns, dropped in the report tables
     add_arguments(g, verb) study options on the command line (argparse group)
     extra_opts(a, preset)  {name: value} added to the options namespace `o`
     explicit(a)            True when a study flag selects a particular study (like --nens)
@@ -31,6 +32,7 @@ class Study:
     name = 'study'
     presets = {'quick': dict(nens=16, seeds=[1]), 'standard': dict(nens=32, seeds=[1, 2, 3])}
     default_preset = 'standard'
+    strip_prefix = ''                            # common prefix of score columns, dropped in the report tables
 
     def add_arguments(self, g, verb):
         pass

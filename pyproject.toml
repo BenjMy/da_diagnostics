@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "da_diagnostics"
-version = "0.1.0"
-description = "Health checks, paired-seed comparisons and identifiability for ensemble data-assimilation runs (ES-MDA, EnKF, PF). No simulator dependency."
+version = "0.2.0"
+description = "Health checks, scores, PF genealogy, prior checks, identifiability and paired-seed hypothesis tests for ensemble data assimilation (ES-MDA, EnKF, PF). No simulator dependency."
+readme = "README.md"
 requires-python = ">=3.9"
 dependencies = ["numpy", "pandas", "xarray", "netcdf4", "matplotlib", "scipy"]
 
