@@ -96,3 +96,36 @@ def md_table(df, digits=3):
     f = lambda v: f'{v:.{digits}f}' if isinstance(v, (float, np.floating)) else str(v)
     head = '| ' + ' | '.join(map(str, df.columns)) + ' |\n|' + '---|' * len(df.columns)
     return head + '\n' + '\n'.join('| ' + ' | '.join(f(v) for v in r) + ' |' for r in df.itertuples(index=False))
+
+
+def accept_within_spread(base, light, cols, keys=(), k=1.0, tol=0.0):
+    """Is a cheaper setting as good as the baseline? base / light: one row per seed (and per key). For each key and score column,
+    accepted when |mean_light - mean_base| <= max(k * std_base, tol), std over the baseline seeds (ddof=1, >= 2 seeds needed).
+    Returns (all accepted, table: keys, column, base_mean, base_std, light_mean, diff, limit, ok)."""
+    cols = [c for c in cols if c in base.columns and c in light.columns]
+    if not cols:
+        raise ValueError("none of the score columns is in both tables")
+    keys = [c for c in keys if c in base.columns and c in light.columns]
+    groups = base.groupby(keys, dropna=False) if keys else [((), base)]
+    rows = []
+    for key, gb in groups:
+        key = key if isinstance(key, tuple) else (key,)
+        gl = light
+        for kname, kval in zip(keys, key):
+            gl = gl[gl[kname] == kval]
+        if not len(gl):
+            continue
+        for c in cols:
+            b = gb[c].astype(float).dropna()
+            lv = gl[c].astype(float).dropna()
+            if len(b) < 2 or not len(lv):
+                continue
+            sd = float(b.std(ddof=1))
+            diff = float(lv.mean() - b.mean())
+            lim = max(k * sd, tol)
+            rows.append(dict(zip(keys, key), column=c, base_mean=float(b.mean()), base_std=sd,
+                             light_mean=float(lv.mean()), diff=diff, limit=lim, ok=bool(abs(diff) <= lim)))
+    tab = pd.DataFrame(rows)
+    if tab.empty:
+        raise ValueError("no key of the lighter setting matches a baseline with >= 2 seeds")
+    return bool(tab['ok'].all()), tab

@@ -7,7 +7,7 @@ name = "da_diagnostics"
 version = "0.1.0"
 description = "Health checks, paired-seed comparisons and identifiability for ensemble data-assimilation runs (ES-MDA, EnKF, PF). No simulator dependency."
 requires-python = ">=3.9"
-dependencies = ["numpy", "pandas", "xarray", "netcdf4", "matplotlib"]
+dependencies = ["numpy", "pandas", "xarray", "netcdf4", "matplotlib", "scipy"]
 
 [project.optional-dependencies]
 test = ["pytest"]
